@@ -1,0 +1,1989 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>魔搭模型下载面板</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #f3f4f6;
+            padding: 0;
+        }
+
+        .page-container {
+            max-width: 1180px;
+            margin: 66px auto 24px;
+            padding: 0 20px 30px;
+        }
+
+        .disk-bar {
+            background: white;
+            border-radius: 8px;
+            padding: 15px 20px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            display: flex;
+            align-items: center;
+            gap: 30px;
+            flex-wrap: wrap;
+        }
+
+        .disk-item {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .disk-label {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .disk-value {
+            font-size: 16px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .disk-item.total .disk-value {
+            color: #667eea;
+        }
+
+        .disk-item.used .disk-value {
+            color: #f39c12;
+        }
+
+        .disk-item.free .disk-value {
+            color: #27ae60;
+        }
+
+        .disk-item.percent .disk-value {
+            color: #e74c3c;
+        }
+
+        .error {
+            background: #fee;
+            color: #e74c3c;
+            padding: 10px 15px;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 10px;
+            color: #666;
+            font-size: 14px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .spinner {
+            border: 2px solid rgba(0, 0, 0, 0.1);
+            border-top: 2px solid #667eea;
+            border-radius: 50%;
+            width: 16px;
+            height: 16px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+
+        .config-section {
+            margin-top: 8px;
+            margin-bottom: 8px;
+            background: #fff;
+            border-radius: 8px;
+            padding: 10px 15px;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+            font-size: 12px;
+            color: #444;
+        }
+
+        .config-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .config-label {
+            font-weight: bold;
+            color: #333;
+        }
+
+        .config-path {
+            flex: 1;
+            min-width: 200px;
+            padding: 4px 8px;
+            border-radius: 4px;
+            border: 1px solid #e0e0e0;
+            background: #f8f9fa;
+            font-family: Menlo, Consolas, monospace;
+            font-size: 12px;
+            color: #555;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .config-btn {
+            background: #667eea;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            padding: 5px 10px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .config-btn:hover {
+            background: #5568d3;
+            box-shadow: 0 1px 4px rgba(102, 126, 234, 0.4);
+        }
+
+        .config-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.4);
+            z-index: 1100;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .config-overlay.active {
+            display: flex;
+        }
+
+        .config-modal {
+            background: #fff;
+            border-radius: 8px;
+            padding: 15px 18px;
+            box-shadow: 0 4px 18px rgba(0, 0, 0, 0.25);
+            width: 420px;
+            max-width: 95%;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .config-modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 4px;
+        }
+
+        .config-modal-title {
+            font-size: 14px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .config-modal-close {
+            background: #f0f0f0;
+            border: none;
+            border-radius: 4px;
+            padding: 3px 8px;
+            font-size: 11px;
+            cursor: pointer;
+            color: #666;
+        }
+
+        .config-modal-close:hover {
+            background: #e0e0e0;
+        }
+
+        .config-modal-body {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-top: 4px;
+        }
+
+        .config-modal-input {
+            width: 100%;
+            padding: 6px 8px;
+            border-radius: 4px;
+            border: 1px solid #ccc;
+            font-size: 12px;
+            font-family: Menlo, Consolas, monospace;
+        }
+
+        .config-modal-tips {
+            font-size: 11px;
+            color: #777;
+            line-height: 1.5;
+        }
+
+        .config-modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .config-modal-btn {
+            background: #667eea;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            padding: 5px 12px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        .config-modal-btn:hover {
+            background: #5568d3;
+        }
+
+        .config-modal-btn.cancel {
+            background: #f0f0f0;
+            color: #555;
+        }
+
+        .config-modal-btn.cancel:hover {
+            background: #e0e0e0;
+        }
+
+        .user-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 48px;
+            background: #111827;
+            color: #f9fafb;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.6);
+            z-index: 1200;
+        }
+
+        .user-bar-inner {
+            width: 100%;
+            max-width: 1180px;
+            padding: 0 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .top-title {
+            font-size: 16px;
+            font-weight: 600;
+            letter-spacing: 1px;
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+        }
+
+        .top-title span.sub {
+            font-size: 11px;
+            opacity: 0.8;
+        }
+
+        .user-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+        }
+
+        .user-name {
+            max-width: 180px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .user-btn {
+            background: #4b5563;
+            color: #f9fafb;
+            border: none;
+            border-radius: 999px;
+            padding: 4px 12px;
+            font-size: 11px;
+            cursor: pointer;
+            transition: background 0.15s ease, transform 0.1s ease;
+        }
+
+        .user-btn:hover {
+            background: #6b7280;
+            transform: translateY(-1px);
+        }
+
+        .user-btn.secondary {
+            background: #374151;
+        }
+
+        .model-list {
+            background: white;
+            border-radius: 8px;
+            padding: 15px 20px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            margin-top: 10px;
+        }
+
+        .model-list-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .model-folders {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .model-folder {
+            background: #f8f9fa;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+            padding: 8px 12px;
+            font-size: 14px;
+            color: #333;
+            transition: all 0.2s;
+        }
+
+        .model-folder {
+            cursor: pointer;
+        }
+
+        .model-folder:hover {
+            background: #e9ecef;
+            border-color: #667eea;
+        }
+
+        .model-folder.active {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+
+        .model-folder.success {
+            border-color: #27ae60;
+            box-shadow: 0 0 0 1px rgba(39, 174, 96, 0.5);
+        }
+
+        .model-folder.failed {
+            border-color: #e74c3c;
+            box-shadow: 0 0 0 1px rgba(231, 76, 60, 0.5);
+        }
+
+        .model-folder.downloading {
+            border-color: #f39c12;
+            box-shadow: 0 0 0 1px rgba(243, 156, 18, 0.5);
+        }
+
+        .model-nav-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 12px;
+            flex-wrap: wrap;
+        }
+
+        .nav-btn {
+            background: #e0e0e0;
+            color: #666;
+            border: none;
+            border-radius: 6px;
+            padding: 8px 16px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .nav-btn:hover {
+            background: #d0d0d0;
+        }
+
+        .nav-btn.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .model-tab-content {
+            display: none;
+            margin-top: 15px;
+        }
+
+        .model-tab-content.active {
+            display: block;
+        }
+
+        .task-group-title {
+            font-size: 13px;
+            font-weight: bold;
+            color: #555;
+            margin: 14px 0 6px;
+        }
+
+        .log-viewer-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .log-viewer-overlay.active {
+            display: flex;
+        }
+
+        .log-viewer {
+            background: white;
+            border-radius: 8px;
+            padding: 15px 20px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            max-width: 90%;
+            max-height: 90%;
+            width: 800px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .log-viewer-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .log-viewer-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .log-viewer-close {
+            background: #f0f0f0;
+            border: none;
+            border-radius: 4px;
+            padding: 5px 10px;
+            cursor: pointer;
+            font-size: 12px;
+            color: #666;
+        }
+
+        .log-viewer-close:hover {
+            background: #e0e0e0;
+        }
+
+        .log-content {
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-break: break-all;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 15px;
+            border-radius: 4px;
+            flex: 1;
+            overflow-y: auto;
+            min-height: 200px;
+        }
+
+        .log-info {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 10px;
+        }
+
+        .task-queue {
+            background: white;
+            border-radius: 8px;
+            padding: 15px 20px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            margin-top: 10px;
+        }
+
+        .task-queue-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 12px;
+        }
+
+        .task-input-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .task-input {
+            flex: 1;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            font-family: 'Courier New', monospace;
+        }
+
+        .task-input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .task-add-btn {
+            background: #27ae60;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            white-space: nowrap;
+            transition: background 0.3s;
+        }
+
+        .task-add-btn:hover {
+            background: #229954;
+        }
+
+        .task-list {
+            margin-top: 15px;
+        }
+
+        .task-item {
+            background: #f8f9fa;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+            padding: 12px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .task-item.running {
+            border-left: 4px solid #667eea;
+            background: #f0f4ff;
+        }
+
+        .task-item.completed {
+            border-left: 4px solid #27ae60;
+            background: #f0f9f4;
+        }
+
+        .task-item.failed {
+            border-left: 4px solid #e74c3c;
+            background: #fef0f0;
+        }
+
+        .task-item.waiting {
+            border-left: 4px solid #f39c12;
+            background: #fff8f0;
+        }
+
+        .task-item-clickable {
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .task-item-clickable:hover {
+            background: #e8f0ff;
+            border-color: #667eea;
+            transform: translateY(-1px);
+            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.2);
+        }
+
+        .task-info {
+            flex: 1;
+        }
+
+        .task-command {
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            color: #333;
+            margin-bottom: 5px;
+            word-break: break-all;
+        }
+
+        .task-meta {
+            font-size: 11px;
+            color: #666;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .task-status {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+
+        .task-status.waiting {
+            background: #fff4e6;
+            color: #f39c12;
+        }
+
+        .task-status.running {
+            background: #e8f0ff;
+            color: #667eea;
+        }
+
+        .task-status.completed {
+            background: #e8f5e9;
+            color: #27ae60;
+        }
+
+        .task-status.failed {
+            background: #fee;
+            color: #e74c3c;
+        }
+
+        .redownload-btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 4px 10px;
+            font-size: 11px;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-left: 10px;
+        }
+
+        .redownload-btn:hover {
+            background: #5568d3;
+            transform: translateY(-1px);
+            box-shadow: 0 2px 4px rgba(102, 126, 234, 0.3);
+        }
+
+        .redownload-btn:active {
+            transform: translateY(0);
+        }
+
+        .stop-btn {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 4px 10px;
+            font-size: 11px;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-left: 10px;
+        }
+
+        .stop-btn:hover {
+            background: #c0392b;
+            transform: translateY(-1px);
+            box-shadow: 0 2px 4px rgba(231, 76, 60, 0.3);
+        }
+
+        .delete-btn {
+            background: #95a5a6;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 4px 10px;
+            font-size: 11px;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-left: 10px;
+        }
+
+        .delete-btn:hover {
+            background: #7f8c8d;
+            transform: translateY(-1px);
+            box-shadow: 0 2px 4px rgba(149, 165, 166, 0.3);
+        }
+
+        .model-folder-with-btn {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .model-folder-name {
+            flex: 1;
+            cursor: pointer;
+        }
+
+        .import-btn {
+            background: #27ae60;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 6px 12px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .import-btn:hover {
+            background: #229954;
+            transform: translateY(-1px);
+            box-shadow: 0 2px 4px rgba(39, 174, 96, 0.3);
+        }
+
+        .import-btn:active {
+            transform: translateY(0);
+        }
+
+        .import-btn:disabled {
+            background: #95a5a6;
+            cursor: not-allowed;
+            transform: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="user-bar">
+        <div class="user-bar-inner">
+            <div class="top-title">
+                魔搭模型下载
+                <span class="sub">ModelScope Download Panel</span>
+            </div>
+            <div class="user-actions">
+                <span id="currentUserText" class="user-name"></span>
+                <button class="user-btn secondary" onclick="openSettingsDialog()">设置</button>
+                <button id="loginBtn" class="user-btn" onclick="openLoginDialog()">登录</button>
+                <button id="logoutBtn" class="user-btn secondary" onclick="logout()" style="display: none;">退出</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="page-container">
+        <div class="disk-bar" style="margin-bottom: 8px;">
+        <div style="flex: 1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <span style="font-size: 14px; color: #333; font-weight: bold;">磁盘空间</span>
+            <button class="refresh-btn" style="padding: 6px 12px; font-size: 12px;" onclick="queryDiskInfo(true)">
+                查询磁盘
+            </button>
+        </div>
+    </div>
+    <div id="diskResult" class="disk-bar" style="margin: 10px 0 8px;">
+        <div class="loading">
+            <div class="spinner"></div>
+            加载中...
+        </div>
+    </div>
+    <div id="error" class="error" style="display: none; margin-bottom: 8px;"></div>
+
+    <div id="modelList" class="model-list">
+        <div class="model-list-title">
+            <span>模型下载模块</span>
+            <div style="display: flex; align-items: center; gap: 15px;">
+                <button class="import-btn" onclick="importExistingModels()" title="扫描模型目录，将现有模型导入到数据库">导入现有模型</button>
+            </div>
+        </div>
+        <div class="model-nav-buttons">
+            <button class="nav-btn active" onclick="switchTab('downloading')">下载队列</button>
+            <button class="nav-btn" onclick="switchTab('success')">下载完成</button>
+        </div>
+        
+        <!-- 下载中的模型 / 设置下载任务 -->
+        <div id="downloadingSection" class="model-tab-content active">
+            <div class="task-queue">
+                <div class="task-input-group">
+                    <input type="text" id="taskInput" class="task-input" placeholder="输入模型路径，例如: ZhipuAI/GLM-4.6-FP8" onkeypress="handleTaskKeyPress(event)">
+                    <button class="task-add-btn" id="addTaskBtn" onclick="addTask()">添加到队列</button>
+                </div>
+                <div id="taskList" class="task-list">
+                    <div class="loading">加载中...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 下载完成的模型 -->
+        <div id="successSection" class="model-tab-content">
+            <div class="task-group-title">下载完成</div>
+            <div id="successModels" class="model-folders"></div>
+        </div>
+    </div>
+
+    <!-- 全局设置弹窗：同时设置磁盘监控路径和模型下载路径 -->
+    <div id="settingsOverlay" class="config-overlay" onclick="closeSettingsDialog()">
+        <div class="config-modal" onclick="event.stopPropagation()">
+            <div class="config-modal-header">
+                <div class="config-modal-title">全局设置</div>
+                <button class="config-modal-close" onclick="closeSettingsDialog()">关闭</button>
+            </div>
+            <div class="config-modal-body">
+                <div>
+                    <div style="font-weight:bold;margin-bottom:4px;">磁盘监控路径</div>
+                    <input
+                        id="settingsMonitorPathInput"
+                        type="text"
+                        class="config-modal-input"
+                        placeholder="例如: / 或 /data"
+                    >
+                </div>
+                <div>
+                    <div style="font-weight:bold;margin:8px 0 4px;">模型下载根目录</div>
+                    <input
+                        id="settingsModelRootInput"
+                        type="text"
+                        class="config-modal-input"
+                        placeholder="例如: /export/model 或 /data/models"
+                    >
+                </div>
+                <div class="config-modal-tips">
+                    - 修改后，新查询会使用新的磁盘路径，新的下载任务会使用新的模型根目录。<br>
+                    - 不会自动移动已有模型目录。
+                </div>
+            </div>
+            <div class="config-modal-footer">
+                <button class="config-modal-btn cancel" onclick="closeSettingsDialog()">取消</button>
+                <button class="config-modal-btn" onclick="saveGlobalSettings()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="loginOverlay" class="config-overlay" onclick="closeLoginDialog()">
+        <div class="config-modal" onclick="event.stopPropagation()">
+            <div class="config-modal-header">
+                <div class="config-modal-title">用户登录</div>
+                <button class="config-modal-close" onclick="closeLoginDialog()">关闭</button>
+            </div>
+            <div class="config-modal-body">
+                <input
+                    id="loginUsername"
+                    type="text"
+                    class="config-modal-input"
+                    placeholder="用户名"
+                >
+                <input
+                    id="loginPassword"
+                    type="password"
+                    class="config-modal-input"
+                    placeholder="密码"
+                >
+                <div class="config-modal-tips">
+                    - 密码为明文存储，请勿使用真实重要账号的密码。<br>
+                    - 账号由管理员预先在数据库中配置，前端只负责登录。
+                </div>
+            </div>
+            <div class="config-modal-footer">
+                <button class="config-modal-btn cancel" onclick="closeLoginDialog()">取消</button>
+                <button class="config-modal-btn" onclick="login()">登录</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="logViewerOverlay" class="log-viewer-overlay" onclick="closeLogViewer()">
+        <div class="log-viewer" onclick="event.stopPropagation()">
+            <div class="log-viewer-header">
+                <div class="log-viewer-title">日志查看</div>
+                <button class="log-viewer-close" onclick="closeLogViewer()">关闭</button>
+            </div>
+            <div id="logInfo" class="log-info"></div>
+            <div id="logContent" class="log-content"></div>
+        </div>
+    </div>
+
+    <script>
+        let logRefreshInterval = null;
+        let monitorPath = '';
+        let modelRootPath = '';
+        let authToken = localStorage.getItem('authToken') || '';
+        let currentUsername = localStorage.getItem('username') || '';
+        let currentLogFolder = null;
+
+        /**
+         * 格式化字节数
+         */
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+        }
+
+        /**
+         * 渲染磁盘信息条
+         */
+        function renderDiskBar(disk) {
+            return `
+                <div class="disk-item total">
+                    <div class="disk-label">总空间</div>
+                    <div class="disk-value">${disk.total_formatted}</div>
+                </div>
+                <div class="disk-item used">
+                    <div class="disk-label">已用空间</div>
+                    <div class="disk-value">${disk.used_formatted}</div>
+                </div>
+                <div class="disk-item free">
+                    <div class="disk-label">可用空间</div>
+                    <div class="disk-value">${disk.free_formatted}</div>
+                </div>
+                <div class="disk-item percent">
+                    <div class="disk-label">使用率</div>
+                    <div class="disk-value">${disk.percent}%</div>
+                </div>
+            `;
+        }
+
+        /**
+         * 查询磁盘信息
+         * @param {boolean} showLoading - 是否显示加载动画（自动刷新时不显示）
+         */
+        async function queryDiskInfo(showLoading = true) {
+            const diskResultEl = document.getElementById('diskResult');
+            const errorEl = document.getElementById('error');
+
+            if (showLoading) {
+                diskResultEl.innerHTML = '<div class="loading"><div class="spinner"></div>加载中...</div>';
+            }
+            errorEl.style.display = 'none';
+
+            try {
+                // 如果 monitorPath / modelRootPath 还未初始化，从配置加载一次
+                if (!monitorPath || !modelRootPath) {
+                    const configResponse = await fetch('/api/config');
+                    if (!configResponse.ok) {
+                        throw new Error('无法获取配置');
+                    }
+                    const config = await configResponse.json();
+                    monitorPath = config.monitor_path;
+                    modelRootPath = config.model_list_path || '';
+
+                    const diskMonitorEl = document.getElementById('diskMonitorPath');
+                    if (diskMonitorEl) {
+                        diskMonitorEl.textContent = monitorPath || '(未设置)';
+                    }
+
+                    const diskPathInput = document.getElementById('diskPathInput');
+                    if (diskPathInput) {
+                        diskPathInput.value = monitorPath;
+                    }
+
+                    const modelRootEl = document.getElementById('modelRootPath');
+                    if (modelRootEl) {
+                        modelRootEl.textContent = modelRootPath || '(未设置)';
+                    }
+                }
+
+                // 查询磁盘信息
+                const encodedPath = encodeURIComponent(monitorPath);
+                const response = await fetch(`/api/disk/${encodedPath}`);
+                
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.detail || `HTTP error! status: ${response.status}`);
+                }
+
+                const disk = await response.json();
+                
+                // 渲染磁盘信息
+                diskResultEl.innerHTML = renderDiskBar(disk);
+            } catch (error) {
+                errorEl.textContent = `查询失败: ${error.message}`;
+                errorEl.style.display = 'block';
+                if (showLoading) {
+                    diskResultEl.innerHTML = '';
+                }
+            }
+        }
+
+        /**
+         * 保存磁盘路径并查询
+         */
+        async function saveDiskPathAndQuery() {
+            const diskPathInput = document.getElementById('settingsMonitorPathInput');
+            const newPath = diskPathInput ? diskPathInput.value.trim() : '';
+
+            if (!newPath) {
+                alert('请输入要查询的路径，例如: / 或 /data');
+                return;
+            }
+
+            try {
+                // 磁盘路径设置不强制登录，只更新配置
+                // 先更新后端配置中的 monitor_path
+                const response = await fetch('/api/settings/monitor-path', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ path: newPath }),
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.detail || `HTTP error! status: ${response.status}`);
+                }
+
+                monitorPath = newPath;
+                // 更新完路径后查询磁盘信息
+                await queryDiskInfo(true);
+            } catch (error) {
+                const errorEl = document.getElementById('error');
+                errorEl.textContent = `保存路径或查询失败: ${error.message}`;
+                errorEl.style.display = 'block';
+            }
+        }
+
+        /**
+         * 保存模型下载路径
+         */
+        async function saveModelRootPath() {
+            const input = document.getElementById('settingsModelRootInput');
+            const newPath = input ? input.value.trim() : '';
+
+            if (!newPath) {
+                alert('请输入模型下载根目录路径，例如: /export/model');
+                return;
+            }
+
+            try {
+                if (!authToken) {
+                    openLoginDialog();
+                    return;
+                }
+
+                const response = await fetch('/api/settings/model-root-dir', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Auth-Token': authToken,
+                    },
+                    body: JSON.stringify({ path: newPath }),
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.detail || `HTTP error! status: ${response.status}`);
+                }
+
+                const data = await response.json();
+                modelRootPath = data.model_root_dir || newPath;
+
+                // 目录变更后，重新加载模型列表
+                loadModelFolders(true);
+            } catch (error) {
+                alert(`保存模型下载路径失败: ${error.message}`);
+            }
+        }
+
+        /**
+         * 打开全局设置弹窗（磁盘路径 + 模型下载路径）
+         */
+        async function openSettingsDialog() {
+            const overlay = document.getElementById('settingsOverlay');
+            const monitorInput = document.getElementById('settingsMonitorPathInput');
+            const modelRootInput = document.getElementById('settingsModelRootInput');
+
+            try {
+                const configResponse = await fetch('/api/config');
+                if (configResponse.ok) {
+                    const config = await configResponse.json();
+                    monitorPath = config.monitor_path;
+                    modelRootPath = config.model_list_path || modelRootPath;
+                }
+            } catch (e) {
+                // 忽略配置获取失败，使用已有的值
+            }
+
+            if (monitorInput) {
+                monitorInput.value = monitorPath || '';
+            }
+            if (modelRootInput) {
+                modelRootInput.value = modelRootPath || '';
+            }
+
+            if (overlay) {
+                overlay.classList.add('active');
+            }
+        }
+
+        /**
+         * 关闭全局设置弹窗
+         */
+        function closeSettingsDialog() {
+            const overlay = document.getElementById('settingsOverlay');
+            if (overlay) {
+                overlay.classList.remove('active');
+            }
+        }
+
+        /**
+         * 保存全局设置
+         */
+        async function saveGlobalSettings() {
+            await saveDiskPathAndQuery();
+            await saveModelRootPath();
+            closeSettingsDialog();
+        }
+
+        /**
+         * 打开登录弹窗
+         */
+        function openLoginDialog() {
+            const overlay = document.getElementById('loginOverlay');
+            const userInput = document.getElementById('loginUsername');
+            const passInput = document.getElementById('loginPassword');
+            if (overlay) {
+                overlay.classList.add('active');
+            }
+            if (userInput) {
+                userInput.value = currentUsername || '';
+            }
+            if (passInput) {
+                passInput.value = '';
+            }
+        }
+
+        /**
+         * 关闭登录弹窗
+         */
+        function closeLoginDialog() {
+            const overlay = document.getElementById('loginOverlay');
+            if (overlay) {
+                overlay.classList.remove('active');
+            }
+        }
+
+        /**
+         * 更新当前用户显示
+         */
+        function updateCurrentUserDisplay() {
+            const userTextEl = document.getElementById('currentUserText');
+            const loginBtn = document.getElementById('loginBtn');
+            const logoutBtn = document.getElementById('logoutBtn');
+
+            if (currentUsername && authToken) {
+                if (userTextEl) {
+                    userTextEl.textContent = `已登录: ${currentUsername}`;
+                }
+                if (loginBtn) loginBtn.style.display = 'none';
+                if (logoutBtn) logoutBtn.style.display = 'inline-block';
+            } else {
+                if (userTextEl) {
+                    userTextEl.textContent = '';
+                }
+                if (loginBtn) loginBtn.style.display = 'inline-block';
+                if (logoutBtn) logoutBtn.style.display = 'none';
+            }
+        }
+
+        /**
+         * 验证 token 是否有效
+         */
+        async function validateToken() {
+            if (!authToken) {
+                return false;
+            }
+
+            try {
+                const response = await fetch('/api/me', {
+                    headers: {
+                        'X-Auth-Token': authToken,
+                    }
+                });
+
+                if (!response.ok) {
+                    // Token 无效，清除登录状态
+                    if (response.status === 401) {
+                        authToken = '';
+                        currentUsername = '';
+                        localStorage.removeItem('authToken');
+                        localStorage.removeItem('username');
+                        updateCurrentUserDisplay();
+                        return false;
+                    }
+                    return false;
+                }
+
+                const data = await response.json();
+                // Token 有效，更新用户名（以防万一）
+                if (data.username) {
+                    currentUsername = data.username;
+                    localStorage.setItem('username', currentUsername);
+                }
+                return true;
+            } catch (error) {
+                console.error('验证 token 失败:', error);
+                // 验证失败，清除登录状态
+                authToken = '';
+                currentUsername = '';
+                localStorage.removeItem('authToken');
+                localStorage.removeItem('username');
+                updateCurrentUserDisplay();
+                return false;
+            }
+        }
+
+        /**
+         * 退出登录
+         */
+        function logout() {
+            authToken = '';
+            currentUsername = '';
+            localStorage.removeItem('authToken');
+            localStorage.removeItem('username');
+            updateCurrentUserDisplay();
+            openLoginDialog();
+        }
+
+        /**
+         * 登录
+         */
+        async function login() {
+            const userInput = document.getElementById('loginUsername');
+            const passInput = document.getElementById('loginPassword');
+            const username = userInput ? userInput.value.trim() : '';
+            const password = passInput ? passInput.value.trim() : '';
+
+            if (!username || !password) {
+                alert('用户名和密码不能为空');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ username, password }),
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.detail || `HTTP error! status: ${response.status}`);
+                }
+
+                const data = await response.json();
+                authToken = data.token;
+                currentUsername = data.username;
+                localStorage.setItem('authToken', authToken);
+                localStorage.setItem('username', currentUsername);
+                updateCurrentUserDisplay();
+                closeLoginDialog();
+                // 登录成功后再跳转到“下载界面”：初始化各个模块数据
+                queryDiskInfo();
+                loadModelFolders();
+                loadTaskQueue();
+            } catch (error) {
+                alert(`登录失败: ${error.message}`);
+            }
+        }
+
+        /**
+         * 处理磁盘路径输入框回车事件
+         */
+        function handleDiskPathKeyPress(event) {
+            if (event.key === 'Enter') {
+                saveDiskPathAndQuery();
+            }
+        }
+
+        /**
+         * 加载模型文件夹列表
+         * @param {boolean} showLoading - 是否显示加载动画（自动刷新时不显示）
+         */
+        async function loadModelFolders(showLoading = true) {
+            const modelListEl = document.getElementById('modelList');
+            const errorEl = document.getElementById('error');
+
+            // 首次加载时不需要显示加载提示，因为任务队列会自己显示加载状态
+            errorEl.style.display = 'none';
+
+            try {
+                const response = await fetch('/api/model-folders');
+                
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.detail || `HTTP error! status: ${response.status}`);
+                }
+
+                const data = await response.json();
+                const sizes = data.folder_sizes || {};
+                const statuses = data.folder_statuses || {};
+
+                let successHTML = '';
+
+                if (data.folders && data.folders.length > 0) {
+                    data.folders.forEach(folder => {
+                        const activeClass = currentLogFolder === folder ? 'active' : '';
+                        const status = statuses[folder] || 'failed';
+                        let statusClass = '';
+                        if (status === 'success') {
+                            statusClass = 'success';
+                        } else if (status === 'failed') {
+                            statusClass = 'failed';
+                        } else if (status === 'downloading') {
+                            statusClass = 'downloading';
+                        }
+                        const sizeText = sizes[folder] ? `（${sizes[folder]}）` : '';
+                        const escapedFolder = folder.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                        
+                        // 只渲染下载成功的模型，失败和下载中的模型在任务队列中显示
+                        if (status === 'success') {
+                            // 需要从数据库获取 model_path，这里先用 model_name 作为占位，实际删除时会从数据库查询
+                            // 为了简化，我们假设可以通过 model_name 找到对应的 model_path
+                            // 如果找不到，删除操作会失败并提示
+                            const cardHtml = `
+                                <div class="model-folder ${activeClass} ${statusClass} model-folder-with-btn" data-folder="${escapeHtml(folder)}">
+                                    <div class="model-folder-name">${escapeHtml(folder)}${sizeText}</div>
+                                    <button class="delete-btn" onclick="deleteModelByName('${escapedFolder}')" title="删除模型">删除模型</button>
+                                </div>
+                            `;
+                            successHTML += cardHtml;
+                        }
+                    });
+                }
+
+                if (!successHTML) {
+                    successHTML = '<div class="error">当前没有下载完成的模型</div>';
+                }
+
+                // 首次加载时确保显示第一个标签页
+                if (showLoading) {
+                    // 确保第一个标签页是激活状态
+                    switchTab('downloading');
+                }
+
+                // 渲染到下载成功的模型区块
+                const successEl = document.getElementById('successModels');
+                if (successEl) successEl.innerHTML = successHTML;
+            } catch (error) {
+                // 错误信息会在控制台显示，不影响界面
+                console.error('加载模型文件夹失败:', error);
+            }
+        }
+
+        /**
+         * 查看日志
+         * @param {string} folderName - 文件夹名称
+         */
+        async function viewLog(folderName) {
+            currentLogFolder = folderName;
+            const logViewerOverlay = document.getElementById('logViewerOverlay');
+            const logContentEl = document.getElementById('logContent');
+            const logInfoEl = document.getElementById('logInfo');
+
+            // 显示日志查看器弹窗
+            logViewerOverlay.classList.add('active');
+            logContentEl.textContent = '加载中...';
+            logInfoEl.textContent = `正在加载 ${folderName} 的日志...`;
+
+            // 重新加载文件夹列表以更新高亮状态
+            loadModelFolders(false);
+
+            // 开始加载日志
+            await loadLog(folderName);
+
+            // 开始定期刷新日志（模拟 tail -f）
+            if (logRefreshInterval) {
+                clearInterval(logRefreshInterval);
+            }
+            logRefreshInterval = setInterval(() => loadLog(folderName, false), 2000); // 每2秒刷新
+        }
+
+        /**
+         * 加载日志内容
+         * @param {string} folderName - 文件夹名称
+         * @param {boolean} showLoading - 是否显示加载提示
+         */
+        async function loadLog(folderName, showLoading = true) {
+            const logContentEl = document.getElementById('logContent');
+            const logInfoEl = document.getElementById('logInfo');
+
+            try {
+                const response = await fetch(`/api/model-log/${encodeURIComponent(folderName)}?lines=100`);
+                
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.detail || `HTTP error! status: ${response.status}`);
+                }
+
+                const data = await response.json();
+                
+                // 更新日志内容
+                logContentEl.textContent = data.content || '日志文件为空';
+                
+                // 更新日志信息
+                logInfoEl.textContent = `文件: ${data.log_file} | 路径: ${data.log_path} | 行数: ${data.lines} | 更新时间: ${data.timestamp}`;
+                
+                // 自动滚动到底部
+                logContentEl.scrollTop = logContentEl.scrollHeight;
+            } catch (error) {
+                logContentEl.textContent = `加载失败: ${error.message}`;
+                logInfoEl.textContent = `错误: ${error.message}`;
+            }
+        }
+
+        /**
+         * 关闭日志查看器
+         */
+        function closeLogViewer() {
+            const logViewerOverlay = document.getElementById('logViewerOverlay');
+            logViewerOverlay.classList.remove('active');
+            currentLogFolder = null;
+            
+            // 停止日志刷新
+            if (logRefreshInterval) {
+                clearInterval(logRefreshInterval);
+                logRefreshInterval = null;
+            }
+
+            // 重新加载文件夹列表以移除高亮
+            loadModelFolders(false);
+        }
+
+        /**
+         * HTML 转义
+         */
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // 任务队列相关
+        let taskQueueInterval = null;
+
+        /**
+         * 处理任务输入框的按键事件
+         */
+        function handleTaskKeyPress(event) {
+            if (event.key === 'Enter') {
+                addTask();
+            }
+        }
+
+        /**
+         * 滚动到下载任务队列区域
+         */
+        function scrollToTaskQueue() {
+            const taskQueueEl = document.querySelector('.task-queue');
+            if (taskQueueEl) {
+                taskQueueEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+
+        /**
+         * 添加任务到队列
+         */
+        async function addTask() {
+            const taskInput = document.getElementById('taskInput');
+            const addTaskBtn = document.getElementById('addTaskBtn');
+            const modelPath = taskInput.value.trim();
+
+            if (!modelPath) {
+                alert('请输入模型路径，例如: ZhipuAI/GLM-4.6-FP8');
+                return;
+            }
+
+            // 验证输入格式（应该是 提供者/模型名 的格式）
+            if (!modelPath.includes('/')) {
+                alert('请输入正确的模型路径格式，例如: ZhipuAI/GLM-4.6-FP8');
+                return;
+            }
+
+            addTaskBtn.disabled = true;
+
+            try {
+                // 获取配置中的模型目录路径
+                const configResponse = await fetch('/api/config');
+                if (!configResponse.ok) {
+                    throw new Error('无法获取配置');
+                }
+                const config = await configResponse.json();
+                const modelListPath = config.model_list_path || '/export/model/';
+
+                // 提取模型名称（路径的最后一部分）
+                const modelName = modelPath.split('/').pop();
+                
+                // 构建完整命令
+                const fullCommand = `modelscope download --model ${modelPath} --local_dir ${modelListPath}${modelName}`;
+
+                if (!authToken) {
+                    openLoginDialog();
+                    return;
+                }
+
+                const response = await fetch('/api/submit-task', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Auth-Token': authToken,
+                    },
+                    body: JSON.stringify({
+                        command: fullCommand
+                    })
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.detail || `HTTP error! status: ${response.status}`);
+                }
+
+                const data = await response.json();
+                
+                // 清空输入框
+                taskInput.value = '';
+                
+                // 刷新任务列表
+                loadTaskQueue();
+            } catch (error) {
+                alert(`添加任务失败: ${error.message}`);
+            } finally {
+                addTaskBtn.disabled = false;
+            }
+        }
+
+        /**
+         * 加载任务队列
+         */
+        async function loadTaskQueue() {
+            const taskListEl = document.getElementById('taskList');
+
+            try {
+                // 获取模型列表
+                const modelResponse = await fetch('/api/model-list');
+                
+                if (!modelResponse.ok) {
+                    throw new Error(`HTTP error! status: ${modelResponse.status}`);
+                }
+
+                const modelData = await modelResponse.json();
+                
+                // 显示所有模型：等待中、下载中、失败的
+                const activeModels = (modelData.models || []).filter(model => {
+                    const status = model.status || 'waiting';
+                    return status !== 'success';  // 成功的模型不在下载队列显示
+                });
+
+                if (activeModels.length === 0) {
+                    taskListEl.innerHTML = '<div class="loading">暂无进行中的任务</div>';
+                    return;
+                }
+                
+                // 渲染模型列表（包括失败的任务）
+                const modelsHTML = activeModels.map(model => {
+                    const statusClass = model.status || 'waiting';
+                    // 将 downloading 映射为 running 以保持样式一致
+                    const displayStatusClass = statusClass === 'downloading' ? 'running' : statusClass;
+                    
+                    // 下载中和失败的任务可以点击查看日志
+                    const canViewLog = (statusClass === 'downloading' || statusClass === 'failed') && model.model_name;
+                    const clickableClass = canViewLog ? 'task-item-clickable' : '';
+                    const onClickAttr = canViewLog 
+                        ? `onclick="viewLog('${model.model_name.replace(/'/g, "\\'")}')"` 
+                        : '';
+                    
+                    // 下载中的任务显示停止下载按钮
+                    const stopBtn = statusClass === 'downloading' && model.model_path
+                        ? `<button class="stop-btn" onclick="event.stopPropagation(); stopDownload('${model.model_path.replace(/'/g, "\\'")}')" title="停止下载">停止下载</button>`
+                        : '';
+                    
+                    // 失败的任务显示重新下载和删除模型按钮
+                    const redownloadBtn = statusClass === 'failed' && model.model_name
+                        ? `<button class="redownload-btn" onclick="event.stopPropagation(); redownloadModel('${model.model_name.replace(/'/g, "\\'")}')" title="重新下载">重新下载</button>`
+                        : '';
+                    
+                    const deleteBtn = statusClass === 'failed' && model.model_path
+                        ? `<button class="delete-btn" onclick="event.stopPropagation(); deleteModel('${model.model_path.replace(/'/g, "\\'")}')" title="删除模型">删除模型</button>`
+                        : '';
+                    
+                    return `
+                        <div class="task-item ${displayStatusClass} ${clickableClass}" ${onClickAttr}>
+                            <div class="task-info">
+                                <div class="task-command">${escapeHtml(model.model_path || model.model_name)}</div>
+                                <div class="task-meta">
+                                    ${model.pid ? `<span>PID: ${model.pid}</span>` : ''}
+                                    ${model.start_time ? `<span>开始: ${model.start_time}</span>` : ''}
+                                    ${model.end_time ? `<span>结束: ${model.end_time}</span>` : ''}
+                                    ${canViewLog ? '<span style="color:#667eea;cursor:pointer;">点击查看日志</span>' : ''}
+                                    ${stopBtn}
+                                    ${redownloadBtn}
+                                    ${deleteBtn}
+                                </div>
+                            </div>
+                            <div class="task-status ${displayStatusClass}">${getTaskStatusText(statusClass)}</div>
+                        </div>
+                    `;
+                }).join('');
+
+                taskListEl.innerHTML = modelsHTML;
+
+                // 如果有下载中的模型，检查状态
+                if (modelData.current_downloading && modelData.current_downloading.status === 'downloading') {
+                    checkModelStatus(modelData.current_downloading.model_path);
+                }
+            } catch (error) {
+                taskListEl.innerHTML = `<div class="error">加载失败: ${error.message}</div>`;
+            }
+        }
+
+        /**
+         * 获取任务状态文本
+         */
+        function getTaskStatusText(status) {
+            const statusMap = {
+                'waiting': '等待中',
+                'downloading': '下载中',
+                'running': '运行中',  // 兼容旧的状态
+                'success': '已完成',
+                'completed': '已完成',  // 兼容旧的状态
+                'failed': '失败'
+            };
+            return statusMap[status] || status;
+        }
+
+        /**
+         * 导入现有模型到数据库
+         */
+        async function importExistingModels() {
+            const importBtn = document.querySelector('.import-btn');
+            const originalText = importBtn.textContent;
+            
+            if (!confirm('确定要扫描模型目录并导入现有模型到数据库吗？\n\n这将扫描所有模型文件夹，尝试从日志中提取模型路径信息，并添加到数据库中。')) {
+                return;
+            }
+            
+            importBtn.disabled = true;
+            importBtn.textContent = '导入中...';
+            
+            try {
+                if (!authToken) {
+                    openLoginDialog();
+                    importBtn.disabled = false;
+                    importBtn.textContent = originalText;
+                    return;
+                }
+
+                const headers = {
+                    'X-Auth-Token': authToken,
+                };
+
+                const response = await fetch('/api/import-existing-models', {
+                    method: 'POST',
+                    headers
+                });
+                
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.detail || '导入失败');
+                }
+                
+                const result = await response.json();
+                
+                // 显示详细结果
+                let message = `${result.message}\n\n`;
+                if (result.details && result.details.length > 0) {
+                    message += '详细结果：\n';
+                    result.details.slice(0, 20).forEach(detail => {
+                        message += `- ${detail.model_name}: ${detail.status}`;
+                        if (detail.reason) {
+                            message += ` (${detail.reason})`;
+                        }
+                        message += '\n';
+                    });
+                    if (result.details.length > 20) {
+                        message += `... 还有 ${result.details.length - 20} 个模型\n`;
+                    }
+                }
+                
+                alert(message);
+                
+                // 刷新模型列表和任务队列
+                loadModelFolders();
+                loadTaskQueue();
+            } catch (error) {
+                console.error('导入失败:', error);
+                alert(`导入失败: ${error.message}`);
+            } finally {
+                importBtn.disabled = false;
+                importBtn.textContent = originalText;
+            }
+        }
+
+        /**
+         * 重新下载失败的模型
+         * @param {string} modelName - 模型名称
+         */
+        async function redownloadModel(modelName) {
+            if (!confirm(`确定要重新下载模型 "${modelName}" 吗？`)) {
+                return;
+            }
+            
+            try {
+                if (!authToken) {
+                    openLoginDialog();
+                    return;
+                }
+
+                const response = await fetch(`/api/redownload/${encodeURIComponent(modelName)}`, {
+                    method: 'POST',
+                    headers: {
+                        'X-Auth-Token': authToken,
+                    }
+                });
+                
+                if (!response.ok) {
+                    const error = await response.json();
+                    alert(`重新下载失败: ${error.detail || '未知错误'}`);
+                    return;
+                }
+                
+                const data = await response.json();
+                alert(`已添加到下载队列，模型: ${data.model_name || data.model_path}`);
+                
+                // 刷新任务队列
+                loadTaskQueue();
+            } catch (error) {
+                console.error('重新下载失败:', error);
+                alert(`重新下载失败: ${error.message}`);
+            }
+        }
+
+        /**
+         * 停止下载
+         * @param {string} modelPath - 模型路径
+         */
+        async function stopDownload(modelPath) {
+            if (!confirm(`确定要停止下载模型 "${modelPath}" 吗？`)) {
+                return;
+            }
+            
+            try {
+                if (!authToken) {
+                    openLoginDialog();
+                    return;
+                }
+
+                const response = await fetch('/api/stop-download', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Auth-Token': authToken,
+                    },
+                    body: JSON.stringify({ model_path: modelPath })
+                });
+                
+                if (!response.ok) {
+                    const error = await response.json();
+                    alert(`停止下载失败: ${error.detail || '未知错误'}`);
+                    return;
+                }
+                
+                const data = await response.json();
+                alert(data.message || '已停止下载');
+                
+                // 刷新任务队列和模型列表
+                loadTaskQueue();
+                loadModelFolders();
+            } catch (error) {
+                console.error('停止下载失败:', error);
+                alert(`停止下载失败: ${error.message}`);
+            }
+        }
+
+        /**
+         * 删除模型（通过 model_path）
+         * @param {string} modelPath - 模型路径
+         */
+        async function deleteModel(modelPath) {
+            if (!confirm(`确定要删除模型 "${modelPath}" 吗？\n\n此操作将删除模型目录和数据库记录，且不可恢复！`)) {
+                return;
+            }
+            
+            try {
+                if (!authToken) {
+                    openLoginDialog();
+                    return;
+                }
+
+                const response = await fetch('/api/delete-model', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Auth-Token': authToken,
+                    },
+                    body: JSON.stringify({ model_path: modelPath })
+                });
+                
+                if (!response.ok) {
+                    const error = await response.json();
+                    alert(`删除模型失败: ${error.detail || '未知错误'}`);
+                    return;
+                }
+                
+                const data = await response.json();
+                alert(data.message || '模型已删除');
+                
+                // 刷新任务队列和模型列表
+                loadTaskQueue();
+                loadModelFolders();
+            } catch (error) {
+                console.error('删除模型失败:', error);
+                alert(`删除模型失败: ${error.message}`);
+            }
+        }
+
+        /**
+         * 删除模型（通过 model_name）
+         * @param {string} modelName - 模型名称
+         */
+        async function deleteModelByName(modelName) {
+            if (!confirm(`确定要删除模型 "${modelName}" 吗？\n\n此操作将删除模型目录和数据库记录，且不可恢复！`)) {
+                return;
+            }
+            
+            try {
+                if (!authToken) {
+                    openLoginDialog();
+                    return;
+                }
+
+                const response = await fetch('/api/delete-model', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Auth-Token': authToken,
+                    },
+                    body: JSON.stringify({ model_name: modelName })
+                });
+                
+                if (!response.ok) {
+                    const error = await response.json();
+                    alert(`删除模型失败: ${error.detail || '未知错误'}`);
+                    return;
+                }
+                
+                const data = await response.json();
+                alert(data.message || '模型已删除');
+                
+                // 刷新任务队列和模型列表
+                loadTaskQueue();
+                loadModelFolders();
+            } catch (error) {
+                console.error('删除模型失败:', error);
+                alert(`删除模型失败: ${error.message}`);
+            }
+        }
+
+        /**
+         * 检查模型状态
+         */
+        async function checkModelStatus(modelPath) {
+            try {
+                const encodedPath = encodeURIComponent(modelPath);
+                const response = await fetch(`/api/model-status/${encodedPath}`);
+                
+                if (!response.ok) {
+                    return;
+                }
+
+                const data = await response.json();
+                
+                // 如果模型状态改变，刷新队列
+                if (data.status === 'success' || data.status === 'failed') {
+                    // 模型完成，刷新队列（会自动执行下一个）
+                    loadTaskQueue();
+                }
+            } catch (error) {
+                console.error('检查模型状态失败:', error);
+            }
+        }
+
+        /**
+         * 切换标签页
+         * @param {string} tabName - 标签页名称: 'downloading', 'failed', 'success'
+         */
+        function switchTab(tabName) {
+            // 移除所有按钮的 active 类
+            const buttons = document.querySelectorAll('.nav-btn');
+            buttons.forEach(btn => btn.classList.remove('active'));
+            
+            // 隐藏所有标签页内容
+            const contents = document.querySelectorAll('.model-tab-content');
+            contents.forEach(content => content.classList.remove('active'));
+            
+            // 激活对应的按钮和内容
+            const sectionMap = {
+                'downloading': { id: 'downloadingSection', index: 0 },
+                'success': { id: 'successSection', index: 1 }
+            };
+            
+            const tabInfo = sectionMap[tabName];
+            if (tabInfo) {
+                // 激活对应的内容区域
+                const section = document.getElementById(tabInfo.id);
+                if (section) {
+                    section.classList.add('active');
+                }
+                
+                // 激活对应的按钮（通过索引）
+                if (buttons[tabInfo.index]) {
+                    buttons[tabInfo.index].classList.add('active');
+                }
+            }
+        }
+
+        // 页面加载时初始化
+        document.addEventListener('DOMContentLoaded', async () => {
+            // 初始化当前用户显示
+            updateCurrentUserDisplay();
+
+            if (authToken) {
+                // 已经有 token，先验证是否有效
+                const isValid = await validateToken();
+                if (isValid) {
+                    // Token 有效，直接进入“下载界面”
+                    queryDiskInfo();
+                    loadModelFolders();
+                    loadTaskQueue();
+                } else {
+                    // Token 无效，显示登录界面
+                    openLoginDialog();
+                }
+            } else {
+                // 没有登录，先展示登录界面
+                openLoginDialog();
+            }
+            
+            // 使用事件委托处理模型卡片点击
+            document.addEventListener('click', (e) => {
+                const modelFolder = e.target.closest('.model-folder');
+                if (modelFolder) {
+                    const folderName = modelFolder.getAttribute('data-folder');
+                    if (folderName) {
+                        viewLog(folderName);
+                    }
+                }
+            });
+        });
+    </script>
+</body>
+</html>
